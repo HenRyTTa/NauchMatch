@@ -1218,7 +1218,7 @@ function cancelCard(c){
 
 function toggleFull(id){document.getElementById('ff'+id).classList.toggle('open')}
 
-function decExp(id,ok){
+async function decExp(id,ok){
   const a=applications.find(x=>x.id===id);
   if(!a||a.status!=='pending') return;
   
@@ -1241,6 +1241,31 @@ function decExp(id,ok){
       inc:a.inc||[], exc:a.exc||[], des:a.des||['#Опрос'],
       cancelCode: newCode
     });
+
+        // === Сохранение одобренного эксперимента в Google-таблицу ===
+    try{
+      const res = await fetch(API_URL, {
+        method:'POST',
+        headers:{'Content-Type':'text/plain'},
+        body:JSON.stringify({
+          action:'experiment',
+          name:a.name, dir:a.dir, desc:a.descr, why:a.why,
+          dur:a.dur, sess:a.sess, d1:a.d1, d2:a.d2,
+          place:a.place, need:a.need, sex:a.sex, age1:a.age1, age2:a.age2,
+          res:a.fio, org:a.org, mail:a.mail,
+          time_slot:a.time,
+          inc:a.inc||[], exc:a.exc||[], des:a.des||[]
+        })
+      });
+      const r = await res.json();
+      if(r.ok && r.public_code){
+        experiments[experiments.length-1].public_code = r.public_code;
+      } else if(!r.ok){
+        toast('Таблица сообщила: '+r.error,'err');
+      }
+    }catch(err){
+      toast('Не удалось сохранить эксперимент в таблицу: '+err.message,'err');
+    }
     
     const diffDays = Math.round((startOfWeek(d) - startOfWeek(new Date())) / 86400000);
     weekOffset = Math.round(diffDays / 7);
