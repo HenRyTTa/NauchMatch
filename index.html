@@ -403,6 +403,55 @@ function escapeHTML(str){
 }
 const MAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+const API_URL = 'https://script.google.com/macros/s/ТВОЙ_КОД/exec'; // ← твой URL из шага 3
+
+// Превращает строку таблицы в объект, который понимает календарь сайта
+function expFromSheet(o){
+  const toTags = s => (s||'').split(',').map(t=>t.trim()).filter(Boolean)
+                       .map(t=>t.startsWith('#')?t:'#'+t);
+  const d1 = parseAnyDate(o.d1), d2 = parseAnyDate(o.d2);
+  return {
+    id: Number(o.id) || Date.now(),
+    public_code: o.public_code || '',
+    name: o.name || 'Без названия',
+    dir: o.dir || '',
+    desc: o.desc || '',
+    why: o.why || '',
+    dur: String(o.dur || ''),
+    sess: String(o.sess || '1'),
+    d1: d1 ? ruDate(d1) : '',
+    d2: d2 ? ruDate(d2) : '',
+    place: o.place || '',
+    need: o.need || '',
+    sex: o.sex || 'Любой',
+    age1: Number(o.age1) || 18,
+    age2: Number(o.age2) || 35,
+    res: o.res || '',
+    org: o.org || '',
+    mail: o.mail || '',
+    schedule: parseSchedule(o.time_slot) || {days:null,start:10,end:12,timeStr:o.time_slot||'по договорённости'},
+    inc: toTags(o.inc),
+    exc: toTags(o.exc),
+    des: toTags(o.des),
+    cancelCode: generateCode()
+  };
+}
+
+// Загружает эксперименты из таблицы и перерисовывает календарь
+async function loadExperiments(){
+  try{
+    const res = await fetch(API_URL + '?action=experiments');
+    const json = await res.json();
+    if(json.ok && Array.isArray(json.data) && json.data.length){
+      experiments = json.data.map(expFromSheet);
+      renderCal();
+      console.log('Эксперименты загружены из таблицы: ' + experiments.length);
+    }
+  }catch(err){
+    console.warn('Таблица недоступна — показаны демо-данные сайта', err);
+  }
+}
+  
 function generateCode(){
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
@@ -459,7 +508,7 @@ function toggleTheme(){
 const WEEK0=startOfWeek(new Date());
 const D=(n)=>iso(addDays(WEEK0,n));
 
-const experiments=[
+let experiments=[
  {id:1,name:'Сон и вечерние привычки',dir:'Психология сна',
   desc:'Опрос о режиме сна и вечерних привычках. Заполнение анкеты занимает 15 минут.',
   why:'Участие помогает понять связь сна и успеваемости',
@@ -738,7 +787,7 @@ function openSignup(id){
   document.getElementById('signupTitle').textContent=e?('Записаться: '+e.name):'Записаться на эксперимент';
   openOv('ovSignup');
 }
-function submitSignup(){
+async function submitSignup(){
   const fio=document.getElementById('svFio').value.trim();
   const age=document.getElementById('svAge').value;
   const time=document.getElementById('svTime').value.trim();
@@ -754,6 +803,26 @@ function submitSignup(){
   document.getElementById('svConsent').checked=false;
   toast('Заявка отправлена! Подтверждение придёт на почту после одобрения модератором','ok');
   renderMod();
+
+  // === Запись отклика в Google-таблицу ===
+  try{
+    const res=await fetch(API_URL,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({
+        experiment_code: e.public_code || '',
+        full_name: fio,
+        age: Number(age),
+        preferred_time: time,
+        email: mail,
+        consent: true
+      })
+    });
+    const r=await res.json();
+    if(!r.ok) toast('Таблица сообщила: '+r.error,'err');
+  }catch(err){
+    toast('Не удалось записать отклик в таблицу','err');
+  }
 }
 
 /* ================= СНЯТИЕ ЗАЯВКИ ================= */
@@ -1225,6 +1294,7 @@ function toast(msg,cls){
 /* ================= INIT ================= */
 renderCal();
 renderMod();
+loadExperiments();
 const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting)x.target.classList.add('show')}),{threshold:.15});
 document.querySelectorAll('.how-card').forEach(c=>io.observe(c));
 </script>
