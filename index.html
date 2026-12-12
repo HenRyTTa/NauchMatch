@@ -220,7 +220,7 @@ footer{text-align:center;padding:30px 0;color:var(--muted);font-size:13.5px;bord
     <div class="logo" onclick="goHome()">Науч<b>Match</b></div>
     <div class="nav-right">
       <button type="button" class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Переключить тему">🌙</button>
-      <button type="button" class="btn-ghost" onclick="openMod()">Модератор</button>
+      <button type="button" class="btn-ghost" id="btnMod" onclick="openMod()">Модератор</button>
     </div>
   </div>
 </header>
@@ -1449,6 +1449,31 @@ renderMod();
 loadAll();
 const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting)x.target.classList.add('show')}),{threshold:.15});
 document.querySelectorAll('.how-card').forEach(c=>io.observe(c));
+
+(function(){
+  const btn = document.getElementById('btnMod');
+  if(!btn) return;
+
+  const show = () => btn.style.display = '';
+
+  if(new URLSearchParams(location.search).get('mod') === '1'){
+    sessionStorage.setItem('mod','1');
+  }
+
+  if(sessionStorage.getItem('mod') === '1'){
+    show();
+  } else {
+    btn.style.display = 'none';
+  }
+
+  document.addEventListener('keydown', e => {
+    if(e.ctrlKey && e.shiftKey && e.code === 'KeyM'){
+      sessionStorage.setItem('mod','1');
+      show();
+    }
+  });
+})();
+  
 </script>
 </body>
 </html>
