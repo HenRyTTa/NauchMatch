@@ -1465,13 +1465,19 @@ document.querySelectorAll('.how-card').forEach(c=>io.observe(c));
   } else {
     btn.style.display = 'none';
   }
-
+  const buf = [];
   document.addEventListener('keydown', e => {
-    if(e.ctrlKey && e.shiftKey && e.code === 'KeyM'){
+    if(e.key === 'Shift') return;                          // сам Shift не считаем буквой
+    if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return; // не срабатывать при вводе в поля
+    buf.push(e.key);
+    if(buf.length > 3) buf.shift();                        // помним только последние 3 нажатия
+    if(buf.join('') === 'MOD' && e.shiftKey){
       sessionStorage.setItem('mod','1');
       show();
+      buf.length = 0;                                      // сброс, чтобы не сработать повторно случайно
     }
   });
+
 })();
   
 </script>
